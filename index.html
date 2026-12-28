@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark"><title>拍手·夜行祭</title><style>
-:root{font-family:system-ui,sans-serif;color:#fff0d7;background:#151220}body{min-height:100dvh;margin:0;display:grid;place-items:center}.card{width:min(86vw,440px);padding:32px 22px;border:1px solid #6d526d;border-radius:22px;background:#211c2c;box-shadow:0 14px 50px #0006}h1{margin:0 0 4px;font-size:28px}.eyebrow{font-size:13px;color:#d6ae8e;letter-spacing:.2em}p{line-height:1.65;color:#e2d5df}button,input{font:inherit;border-radius:10px;padding:12px;box-sizing:border-box}input{width:100%;border:1px solid #74617b;background:#151220;color:white}button{width:100%;background:#f1cba0;color:#23192a;border:0;font-weight:700;margin-top:10px}progress{width:100%;accent-color:#efc69d}small{color:#bcadbf}#config[hidden],#retry[hidden]{display:none}</style></head>
-<body><main class="card"><div class="eyebrow">NIGHT FESTIVAL</div><h1>拍手 · 夜行祭</h1><p id="status" role="status">正在检查最新版本…</p><progress id="bar" max="100" value="5"></progress><form id="config" hidden><p>首次使用，请粘贴房主提供的正式服入口。</p><input id="server" type="url" autocomplete="off" inputmode="url" placeholder="https://…" aria-label="正式服入口"><button>开始游戏</button></form><button id="retry" hidden>重新加载</button><p><small>浏览器直接运行，无需储存 HTML 文件。联机仍需正式服在线。</small></p></main>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark"><title>拍手·夜行祭</title><link rel="icon" href="data:,"><style>
+:root{font-family:system-ui,sans-serif;color:#fff0d7;background:#151220}body{min-height:100dvh;margin:0;display:grid;place-items:center}.card{width:min(86vw,440px);padding:32px 22px;border:1px solid #6d526d;border-radius:22px;background:#211c2c;box-shadow:0 14px 50px #0006}h1{margin:0 0 4px;font-size:28px}.eyebrow{font-size:13px;color:#d6ae8e;letter-spacing:.2em}p{line-height:1.65;color:#e2d5df}button,input{font:inherit;border-radius:10px;padding:12px;box-sizing:border-box}input{width:100%;border:1px solid #74617b;background:#151220;color:white}button{width:100%;background:#f1cba0;color:#23192a;border:0;font-weight:700;margin-top:10px}progress{width:100%;accent-color:#efc69d}small{color:#bcadbf}#config[hidden],#retry[hidden],#fallback[hidden]{display:none}</style></head>
+<body><main class="card"><div class="eyebrow">NIGHT FESTIVAL</div><h1>拍手 · 夜行祭</h1><p id="status" role="status">正在检查最新版本…</p><progress id="bar" max="100" value="5"></progress><form id="config" hidden><p>首次使用，请粘贴房主提供的正式服入口。</p><input id="server" type="url" autocomplete="off" inputmode="url" placeholder="https://…" aria-label="正式服入口"><button>开始游戏</button></form><button id="retry" hidden>重新加载</button><a id="fallback" hidden style="display:block;margin-top:15px;color:#f1cba0" rel="noreferrer">直接打开原正式服入口</a><p><small>浏览器直接运行，无需储存 HTML 文件。联机仍需正式服在线。</small></p></main>
 <script>
 'use strict';
 const PREFIX='__PAISHOU_PRIVATE_JS_',ROUTE='__PAISHOU_ROUTE_KEY__',PREF='paishou.pages.endpoint.v1';
-const s=document.getElementById('status'),bar=document.getElementById('bar'),form=document.getElementById('config'),input=document.getElementById('server'),retry=document.getElementById('retry');
+const s=document.getElementById('status'),bar=document.getElementById('bar'),form=document.getElementById('config'),input=document.getElementById('server'),retry=document.getElementById('retry'),fallback=document.getElementById('fallback');
 const say=(t,p)=>{s.textContent=t;bar.value=p;};
 const endpoint=x=>{try{const u=new URL(x);if(u.protocol!=='https:'||u.hostname!=='wu.tailcc62a7.ts.net'||u.port||u.username||u.password||u.search||u.hash||!/^\/[0-9a-f]{40}\/$/.test(u.pathname))return null;return u;}catch{return null}};
 const stored=()=>{try{return localStorage.getItem(PREF)}catch{return null}};
@@ -23,7 +23,7 @@ async function validated(url,expected,size,cacheKey){
 }
 async function start(){
  if(!target){say('等待正式服入口',5);form.hidden=false;return;}
- form.hidden=true;retry.hidden=true;remember(target);
+ form.hidden=true;retry.hidden=true;fallback.hidden=true;fallback.style.display="none";remember(target);
  try{
   const m=await fetch(new URL('release.json',location.href),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(25000)}).then(x=>{if(!x.ok)throw Error('manifest unavailable');return x.json()});
   if(m.format!==1||!Number.isSafeInteger(m.version)||m.version<1000000000||m.version>9999999999||!/^game-[0-9a-f]{20}\.html$/.test(m.template)||!['templateSha','privateSha','sourceSha'].every(k=>/^[a-f0-9]{64}$/.test(m[k]))||!['templateBytes','privateBytes','parts'].every(k=>Number.isSafeInteger(m[k])&&m[k]>0&&m[k]<20971520))throw Error('invalid manifest');
@@ -41,7 +41,7 @@ async function start(){
   h=h.replace('<head>','<head><meta name="referrer" content="no-referrer">');
   if(h.includes(ROUTE))throw Error('unresolved endpoint');
   say('进入夜行祭',100);document.open();document.write(h);document.close();
- }catch(e){say('暂时无法加载。请确认正式服在线、网页版本已同步，再重试。',0);retry.hidden=false;form.hidden=false;input.value=target.href;}
+ }catch(e){say('暂时无法加载。若浏览器提示本地网络访问，请允许后重试；也可直接打开原正式服。',0);retry.hidden=false;form.hidden=false;input.value=target.href;fallback.href=target.href;fallback.hidden=false;fallback.style.display="block";}
 }
 form.onsubmit=e=>{e.preventDefault();const u=endpoint(input.value.trim());if(!u){say('正式服入口格式有误，请复制房主提供的完整链接。',5);return;}target=u;start();};retry.onclick=()=>start();start();
 </script></body></html>
