@@ -9,8 +9,16 @@ const s=document.getElementById('status'),bar=document.getElementById('bar'),for
 const say=(t,p)=>{s.textContent=t;bar.value=p;};
 const endpoint=x=>{try{const u=new URL(x);if(u.protocol!=='https:'||u.hostname!=='wu.tailcc62a7.ts.net'||u.port||u.username||u.password||u.search||u.hash||!/^\/[0-9a-f]{40}\/$/.test(u.pathname))return null;return u;}catch{return null}};
 const stored=()=>{try{return localStorage.getItem(PREF)}catch{return null}};
-let target=endpoint(new URLSearchParams(location.hash.slice(1)).get('server'))||endpoint(stored());
-function remember(u){try{localStorage.setItem(PREF,u.href)}catch{};if(location.hash)history.replaceState(null,'',location.pathname+location.search);}
+const initialHash=new URLSearchParams(location.hash.slice(1));
+const shortEndpoint=s=>/^[0-9a-f]{40}$/.test(s||'')?endpoint('https://wu.tailcc62a7.ts.net/'+s+'/'):null;
+let target=shortEndpoint(initialHash.get('s'))||endpoint(initialHash.get('server'))||endpoint(stored());
+function remember(u){
+ try{localStorage.setItem(PREF,u.href)}catch{}
+ // Keep the short, shareable endpoint in the fragment, not in the repository
+ // or a request sent to GitHub. Retain optional room invitation parameters.
+ const h=new URLSearchParams(location.hash.slice(1));h.delete('server');h.set('s',u.pathname.slice(1,-1));
+ history.replaceState(null,'',location.pathname+location.search+'#'+h.toString());
+}
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
 async function validated(url,expected,size,cacheKey){
  const cache=typeof caches!=='undefined'?await caches.open('paishou-pages-v1').catch(()=>null):null;
