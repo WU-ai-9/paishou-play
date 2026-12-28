@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark"><title>拍手·夜行祭</title><link rel="icon" href="data:,"><style>
 :root{font-family:system-ui,sans-serif;color:#fff0d7;background:#151220}body{min-height:100dvh;margin:0;display:grid;place-items:center}.card{width:min(86vw,440px);padding:32px 22px;border:1px solid #6d526d;border-radius:22px;background:#211c2c;box-shadow:0 14px 50px #0006}h1{margin:0 0 4px;font-size:28px}.eyebrow{font-size:13px;color:#d6ae8e;letter-spacing:.2em}p{line-height:1.65;color:#e2d5df}button,input{font:inherit;border-radius:10px;padding:12px;box-sizing:border-box}input{width:100%;border:1px solid #74617b;background:#151220;color:white}button{width:100%;background:#f1cba0;color:#23192a;border:0;font-weight:700;margin-top:10px}progress{width:100%;accent-color:#efc69d}small{color:#bcadbf}#config[hidden],#retry[hidden],#fallback[hidden]{display:none}</style></head>
-<body><main class="card"><div class="eyebrow">NIGHT FESTIVAL</div><h1>拍手 · 夜行祭</h1><p id="status" role="status">正在检查最新版本…</p><progress id="bar" max="100" value="5"></progress><form id="config" hidden><p>首次使用，请粘贴房主提供的正式服入口。</p><input id="server" type="url" autocomplete="off" inputmode="url" placeholder="https://…" aria-label="正式服入口"><button>开始游戏</button></form><button id="retry" hidden>重新加载</button><a id="fallback" hidden style="display:block;margin-top:15px;color:#f1cba0" rel="noreferrer">直接打开原正式服入口</a><p><small>浏览器直接运行，无需储存 HTML 文件。联机仍需正式服在线。</small></p></main>
+<body><main class="card"><div class="eyebrow">NIGHT FESTIVAL</div><h1>拍手 · 夜行祭</h1><p id="status" role="status">正在检查最新版本…</p><progress id="bar" max="100" value="5"></progress><form id="config" hidden><p>需要联机时，可以粘贴房主提供的正式服入口。</p><input id="server" type="url" autocomplete="off" inputmode="url" placeholder="https://…" aria-label="正式服入口"><button>开始游戏</button></form><button id="retry" hidden>重新加载</button><a id="fallback" hidden style="display:block;margin-top:15px;color:#f1cba0" rel="noreferrer">直接打开原正式服入口</a><p><small>首次打开即可离线游玩。正式排位和好友联机需要服务器在线。</small></p></main>
 <script>
 'use strict';
 const PREFIX='__PAISHOU_PRIVATE_JS_',ROUTE='__PAISHOU_ROUTE_KEY__',PREF='paishou.pages.endpoint.v1';
@@ -29,27 +29,85 @@ async function validated(url,expected,size,cacheKey){
  if(cache&&cacheKey)await cache.put(cacheKey,new Response(b)).catch(()=>{});
  return b;
 }
+function installHosted(config){
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ let online=false,checking=false,first=true,timer;
+ const settings=$('lamp-settings'),update=$('ps-update');
+ const status=document.createElement('small');status.id='pages-server-status';status.setAttribute('role','status');status.style.cssText='display:block;line-height:1.45;color:#f4d39a;max-width:100%';
+ const box=document.createElement('section');box.style.cssText='display:grid;gap:8px;margin:14px 0;padding:10px;border:1px solid #96754a;border-radius:8px;background:#10282a;color:#ffedce';
+ const head=document.createElement('strong');head.textContent='正式服连接';
+ const desc=document.createElement('small');desc.style.color='#dccbab';desc.textContent='首次也可以离线玩。配置入口后，服务器上线时自动恢复连接；新账号仍需登录。';
+ const field=document.createElement('input');field.type='url';field.autocomplete='off';field.placeholder='粘贴正式服入口或完整分享网址';field.value=config.server||'';field.setAttribute('aria-label','正式服入口');field.style.cssText='font:inherit;box-sizing:border-box;width:100%;min-height:44px;padding:8px;background:#0b191c;color:#ffedce;border:1px solid #96754a;border-radius:5px';
+ const save=document.createElement('button');save.type='button';save.textContent='保存并刷新连接';
+ const check=document.createElement('button');check.type='button';check.textContent='重新检测服务器';
+ const shortkey=s=>/^[0-9a-f]{40}$/.test(s||'')?'https://wu.tailcc62a7.ts.net/'+s+'/':null;
+ function endpoint(raw){try{
+   const x=new URL(raw.trim());
+   if(x.origin==='https://wu-ai-9.github.io'&&x.pathname.startsWith('/paishou-play/')){
+     const p=new URLSearchParams(x.hash.slice(1)),v=shortkey(p.get('s'))||p.get('server');return v?endpoint(v):null;
+   }
+   if(x.protocol==='https:'&&x.hostname==='wu.tailcc62a7.ts.net'&&!x.port&&!x.username&&!x.password&&!x.search&&!x.hash&&/^\/[a-f0-9]{40}\/$/.test(x.pathname))return x;
+ }catch{}return null;}
+ save.onclick=()=>{const x=endpoint(field.value);if(!x){status.textContent='入口格式不正确，请粘贴完整链接。';return;}
+   try{localStorage.setItem('paishou.pages.endpoint.v1',x.href)}catch{}
+   const h=new URLSearchParams(location.hash.slice(1));h.delete('server');h.set('s',x.pathname.slice(1,-1));
+   history.replaceState(null,'',location.pathname+location.search+'#'+h.toString());location.reload();
+ };
+ check.onclick=()=>probe();box.append(head,desc,status,field,save,check);
+ if(settings)settings.append(box);
+ const badge=document.createElement('button');badge.id='pages-connect-button';badge.type='button';badge.textContent='离线可玩 · 连接服务器';badge.style.cssText='min-height:36px;background:#163638;color:#ffe3a5;border:1px solid #af8957;border-radius:6px;padding:5px 9px';
+ function configure(){
+   if(!settings)return;const opener=$('lamp-open');if(!settings.open){if(opener)opener.click();else settings.showModal();}
+   box.scrollIntoView({block:'nearest'});field.focus();
+ }
+ badge.onclick=configure;if(update)update.append(badge);
+ if(!config.server){
+   const selectors='#rank-start,#trio-rank-entry,#night-user,#friend-link,#leaderboard-open,#season,#btn-open-duel-room,#btn-multi-net';
+   document.addEventListener('click',e=>{if(!e.target.closest(selectors))return;e.preventDefault();e.stopImmediatePropagation();configure();},true);
+ }
+ function report(message){status.textContent=message;badge.textContent=message;}
+ async function probe(){
+   if(checking)return;if(!config.server){report('离线可玩 · 设置正式服');return;}
+   checking=true;
+   try{
+     const u=new URL('update.json',config.server),r=await fetch(u,{cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(5000)});
+     if(!r.ok)throw Error();
+     const m=await r.json();if(!Number.isSafeInteger(m.version))throw Error();
+     const was=online;online=true;
+     const same=m.version===config.version;report(same?'正式服在线 · 可联机排位':'服务器版本已变更 · 请刷新网页');
+     if(same&&!was)gOnline();
+   }catch{online=false;report('正式服暂离线 · 本地模式可玩');}finally{checking=false;first=false;}
+ }
+ function gOnline(){window.dispatchEvent(new Event('paishou-server-online'));window.dispatchEvent(new Event('online'));}
+ window.addEventListener('online',probe);document.addEventListener('visibilitychange',()=>{if(!document.hidden)probe()});
+ setTimeout(probe,500);timer=setInterval(()=>{if(!document.hidden)probe()},15000);
+}
 async function start(){
- if(!target){say('等待正式服入口',5);form.hidden=false;return;}
- form.hidden=true;retry.hidden=true;fallback.hidden=true;fallback.style.display="none";remember(target);
+ form.hidden=true;retry.hidden=true;fallback.hidden=true;fallback.style.display="none";if(target)remember(target);
  try{
   const m=await fetch(new URL('release.json',location.href),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(25000)}).then(x=>{if(!x.ok)throw Error('manifest unavailable');return x.json()});
   if(m.format!==1||!Number.isSafeInteger(m.version)||m.version<1000000000||m.version>9999999999||!/^game-[0-9a-f]{20}\.html$/.test(m.template)||!['templateSha','privateSha','sourceSha'].every(k=>/^[a-f0-9]{64}$/.test(m[k]))||!['templateBytes','privateBytes','parts'].every(k=>Number.isSafeInteger(m[k])&&m[k]>0&&m[k]<20971520))throw Error('invalid manifest');
   say('版本 '+m.version+' · 正在载入游戏场景和客户端…',25);
-  const base=new URL('./',location.href),priv=new URL('pages-client.json?v='+m.version+'&sha256='+m.privateSha,target);
-  const key=new URL('cache-private-'+m.privateSha,base);
-  const [tb,pb]=await Promise.all([validated(new URL(m.template,base),m.templateSha,m.templateBytes),validated(priv,m.privateSha,m.privateBytes,key)]);
+  const base=new URL('./',location.href),publicClient=/^client-[0-9a-f]{20}\.json$/.test(m.client||'')&&m.clientSha===m.privateSha&&m.clientBytes===m.privateBytes;
+  if(!publicClient&&!target)throw Error('older release requires server entry');
+  const bundle=publicClient?new URL(m.client,base):new URL('pages-client.json?v='+m.version+'&sha256='+m.privateSha,target);
+  const clientKey=new URL('cache-client-'+m.privateSha,base),templateKey=new URL('cache-template-'+m.templateSha,base);
+  const [tb,pb]=await Promise.all([validated(new URL(m.template,base),m.templateSha,m.templateBytes,templateKey),validated(bundle,m.privateSha,m.privateBytes,clientKey)]);
   say('校验通过，正在启动…',85);
   const dec=new TextDecoder('utf-8',{fatal:true}),p=JSON.parse(dec.decode(pb));
   if(p.format!==1||p.version!==m.version||!Array.isArray(p.parts)||p.parts.length!==m.parts||p.parts.some(x=>typeof x!=='string'))throw Error('invalid client components');
   let seen=0;
   let h=dec.decode(tb).replace(/__PAISHOU_PRIVATE_JS_(\d+)__/g,(x,i)=>{if(!Object.hasOwn(p.parts,Number(i)))throw Error('missing component');seen++;return p.parts[Number(i)];});
   if(seen!==m.parts||h.includes(PREFIX))throw Error('incomplete client');
-  h=h.split(ROUTE).join(target.pathname.slice(1,-1));
+  h=h.split(ROUTE).join(target?target.pathname.slice(1,-1):'0'.repeat(40));
   h=h.replace('<head>','<head><meta name="referrer" content="no-referrer">');
   if(h.includes(ROUTE))throw Error('unresolved endpoint');
+  const config={server:target?target.href:null,version:m.version};
+  const hosted='<scr'+'ipt>('+installHosted.toString()+')('+JSON.stringify(config)+');</scr'+'ipt>';
+  if(!/<\/body\s*>\s*<\/html\s*>\s*$/i.test(h))throw Error('Unexpected document ending'); h=h.replace(/<\/body\s*>\s*<\/html\s*>\s*$/i,hosted+'</body></html>');
   say('进入夜行祭',100);document.open();document.write(h);document.close();
- }catch(e){say('暂时无法加载。若浏览器提示本地网络访问，请允许后重试；也可直接打开原正式服。',0);retry.hidden=false;form.hidden=false;input.value=target.href;fallback.href=target.href;fallback.hidden=false;fallback.style.display="block";}
+ }catch(e){say('游戏资源暂时无法加载，请检查网络并重试。',0);retry.hidden=false;if(target){fallback.href=target.href;fallback.hidden=false;fallback.style.display="block";}else{form.hidden=false;}}
 }
 form.onsubmit=e=>{e.preventDefault();const u=endpoint(input.value.trim());if(!u){say('正式服入口格式有误，请复制房主提供的完整链接。',5);return;}target=u;start();};retry.onclick=()=>start();start();
 </script></body></html>
